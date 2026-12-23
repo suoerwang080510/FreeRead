@@ -1,117 +1,96 @@
-
-name: FreeRead V1.2 Windows offline candidate
-
+name: FreeRead V1.2.1 Windows offline installer
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: windows-latest
-
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: FreeRead_V1.2
-
     steps:
-      # 1. Checkout source code
       - name: Checkout
         uses: actions/checkout@v4
-
-      # 2. Setup Python
-      - name: Setup Python
+      - name: Setup Python (build runner only)
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           architecture: x64
-
-      # 3. Install dependencies
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
-          python -m pip install pyinstaller
-
-      # 4. Patch Stanza checkpoint compatibility
-      # Only use with verified, trusted model files.
-      - name: Patch Stanza checkpoint loading
-        shell: pwsh
-        run: |
-          @'
-          import importlib
-          from pathlib import Path
-
-          module = importlib.import_module(
-              "stanza.models.tokenization.trainer"
-          )
-
-          target = Path(module.__file__)
-          source = target.read_text(encoding="utf-8")
-
-          old = "weights_only=True"
-          new = "weights_only=False"
-
-          if old not in source:
-              raise RuntimeError(
-                  f"Expected checkpoint argument not found: {target}"
-              )
-
-          source = source.replace(old, new)
-          target.write_text(source, encoding="utf-8")
-
-          check = target.read_text(encoding="utf-8")
-
-          if old in check:
-              raise RuntimeError("Stanza patch verification failed")
-
-          print(f"Stanza checkpoint loading patched: {target}")
-          '@ | python -
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "Stanza compatibility patch failed"
-          }
-
-      # 5. Prepare and verify offline translation model
-      - name: Prepare bundled offline model
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+          python -c "import importlib.util; assert all(importlib.util.find_spec(x) is None for x in ('torch','stanza','argostranslate'))"
+          if ($LASTEXITCODE -ne 0) { throw 'Legacy dependencies present' }
+      - name: Prepare verified offline model
         run: python scripts/prepare_offline_model.py
-
-      # 6. Build Windows application
+      - name: Run unit and API tests
+        run: python -m unittest discover -s tests -v
+      - name: Test source translation
+        run: python launch.py --self-test source-test.json
       - name: Build application
         shell: cmd
         run: scripts\build_windows.bat
-
-      # 7. Install Inno Setup
-      - name: Install Inno Setup
-        run: choco install innosetup --yes --no-progress
-        working-directory: .
-
-      # 8. Compile Windows installer
-      - name: Build installer
+      - name: Stage app-local VC runtime and attribution
+        shell: pwsh
+        run: |
+          ./scripts/stage_windows_runtime.ps1
+          python scripts/license_inventory.py
+          if ($LASTEXITCODE -ne 0) { throw 'License inventory failed' }
+      - name: Test frozen executable
+        shell: pwsh
+        run: ./scripts/verify_exe.ps1 -Exe dist/FreeRead/FreeRead.exe -Report frozen-test.json
+      - name: Locate or install Inno Setup
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
           if (-not (Test-Path $iscc)) {
-            $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           }
-
-          if (-not (Test-Path $iscc)) {
-            throw "Inno Setup compiler not found"
-          }
-
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup compiler missing' }
           & $iscc packaging\FreeRead_V1.2.iss
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "Installer build failed"
-          }
-
-      # 9. Upload Windows installer
-      - name: Upload installer candidate
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+      - name: Install and test installed EXE
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'FreeRead-installed'
+          $setup = (Resolve-Path release/FreeRead_Setup_V1.2.exe).Path
+          $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-', ('/DIR="' + $target + '"')) -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installation failed: $($p.ExitCode)" }
+          ./scripts/verify_exe.ps1 -Exe "$target\FreeRead.exe" -Report installed-test.json
+          ./scripts/verify_service.ps1 -Exe "$target\FreeRead.exe"
+          Get-FileHash -Algorithm SHA256 $setup | Format-List | Out-File release/installer-sha256.txt
+      - name: Upload verified installer candidate
         uses: actions/upload-artifact@v4
         with:
           name: FreeRead-V1.2-Installer-Candidate
-          path: FreeRead_V1.2/release/FreeRead_Setup_V1.2.exe
+          path: |
+            FreeRead_V1.2/release/FreeRead_Setup_V1.2.exe
+            FreeRead_V1.2/release/installer-sha256.txt
+            FreeRead_V1.2/source-test.json
+            FreeRead_V1.2/frozen-test.json
+            FreeRead_V1.2/installed-test.json
+            FreeRead_V1.2/service-test.json
           if-no-files-found: error
           retention-days: 30
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreeRead-V1.2-Build-Diagnostics
+          path: |
+            FreeRead_V1.2/*-test.json
+            FreeRead_V1.2/build/FreeRead/warn-FreeRead.txt
+          if-no-files-found: ignore
+          retention-days: 7
