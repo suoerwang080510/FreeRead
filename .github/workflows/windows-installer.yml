@@ -32,7 +32,14 @@ jobs:
 
       - name: Run tests
         run: python -m unittest discover -s tests -v
-
+        
+      - name: Create build environment
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
+          
       - name: Build application
         shell: cmd
         run: scripts\build_windows.bat
