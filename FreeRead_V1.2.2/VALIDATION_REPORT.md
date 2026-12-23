@@ -23,3 +23,16 @@ This report covers source-level validation of the new V1.2.2 task manager, docum
 - Upload size remains limited to 30 MB.
 - Translation runs sequentially to limit CPU and memory pressure.
 - A translation unit is saved atomically after completion; an interruption during the currently running unit causes that unit to be retried after restart.
+
+## Windows SQLite cleanup fix (follow-up)
+
+- `app.db()` now explicitly closes every SQLite connection. The native
+  `sqlite3.Connection` context manager only commits/rolls back; it does not close
+  the connection, which could leave `freeread.sqlite3` locked on Windows.
+- `TaskManager.close()` now signals the worker and joins it before shutdown
+  continues, allowing the worker to release its SQLite connection.
+- Local verification after this fix: `python -m unittest discover -s tests -v`
+  passed 13 tests; 1 real-model test was skipped because the prepared model is
+  not present in this source-only environment.
+- Windows GitHub Actions / installed EXE have not yet been rerun and are not
+  claimed as verified.

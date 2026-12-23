@@ -1,4 +1,5 @@
 from pathlib import Path
+from contextlib import contextmanager
 import os, sys, sqlite3, uuid, json, secrets, threading, io
 from datetime import datetime
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
@@ -42,8 +43,20 @@ async def guard(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     return response
 
+@contextmanager
 def db():
-    c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+    # sqlite3.Connection's context manager commits/rolls back but does NOT close.
+    # Explicitly close every connection so Windows can release the database file.
+    c = sqlite3.connect(DB, timeout=30)
+    c.row_factory = sqlite3.Row
+    try:
+        yield c
+        c.commit()
+    except Exception:
+        c.rollback()
+        raise
+    finally:
+        c.close()
 with db() as c:
     c.execute("CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY,title TEXT,created TEXT,pairs TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT)")

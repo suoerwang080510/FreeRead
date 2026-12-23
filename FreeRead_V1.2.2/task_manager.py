@@ -79,9 +79,19 @@ class TaskManager:
             self._thread.start()
             self._wake.set()
 
-    def close(self):
+    def close(self, timeout: float = 30.0):
+        """Stop the worker and wait for it to release any SQLite connection.
+
+        Waiting is important on Windows: deleting a temporary data directory while
+        the worker still owns freeread.sqlite3 raises PermissionError [WinError 32].
+        Returns True when the worker has exited, False if it exceeded the timeout.
+        """
         self._closed = True
         self._wake.set()
+        thread = self._thread
+        if thread and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=max(0.0, timeout))
+        return not (thread and thread.is_alive())
 
     @staticmethod
     def _now():
