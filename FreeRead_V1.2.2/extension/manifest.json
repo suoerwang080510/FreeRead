@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "FreeRead 网页双语翻译",
+  "version": "1.2.1",
+  "description": "主动翻译当前网页或选中文本，仅连接 FreeRead 本地服务。",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8765/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "FreeRead"
+  }
+}

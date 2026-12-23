@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FreeRead V1.2.2 · 双语阅读</title>
+<style>
+:root{--ink:#18272a;--muted:#657575;--line:#dbe3e1;--accent:#126d62;--bg:#f5f7f5}*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer;background:white;border:1px solid var(--line);border-radius:7px;padding:8px 13px;color:var(--ink)}button:hover{border-color:var(--accent)}button:disabled{opacity:.5}.primary{color:white;background:var(--accent);border-color:var(--accent)}header{height:66px;background:white;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5%;position:sticky;top:0}.brand{font-weight:750;font-size:23px}.status{font-size:13px;color:var(--muted)}main{max-width:1300px;margin:22px auto;padding:0 22px}.top,.flex{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.grow{flex:1}h1{font-size:28px;margin:0}p{margin:6px 0}.muted{color:var(--muted);font-size:13px}.nav{display:flex;gap:6px;margin:22px 0 12px}.nav button.active{background:#e0f0e9;color:var(--accent)}.card{background:white;border:1px solid var(--line);border-radius:12px;padding:16px;margin:10px 0}input[type=text],textarea,select{border:1px solid var(--line);border-radius:7px;padding:9px;background:white}textarea{width:100%;resize:vertical;min-height:130px;line-height:1.7}.title{width:100%;font-size:19px;font-weight:600;margin-bottom:10px}.reader{padding:0}.readerhead{padding:12px 16px;border-bottom:1px solid var(--line)}.pair{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}.pair>div{padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}.cn{border-left:1px solid var(--line);background:#fbfdfb}.inline .pair{grid-template-columns:1fr}.inline .cn{border:0;color:#225d52}.progress{height:5px;background:#e3ebe6;margin:10px 0}.progress>div{height:100%;background:var(--accent);width:0}.msg{font-size:13px;min-height:22px;color:var(--accent);white-space:pre-wrap}.hidden{display:none!important}.record{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--line)}#file{display:none}@media(max-width:750px){.pair{grid-template-columns:1fr}.cn{border-left:0}main{padding:0 12px}}
+</style></head><body>
+<header><div class="brand">译 FreeRead</div><div class="flex"><div class="status" id="engineState">检查本地模型…</div><button id="quit">退出软件</button></div></header>
+<main><div class="top"><div><h1>英文双语阅读</h1><p class="muted">本地翻译 · 双语对照 · 文档导入与导出</p></div><button id="install" class="primary">重试加载模型</button></div>
+<div class="nav"><button class="active" data-tab="read">阅读工作台</button><button data-tab="history">历史记录</button><button data-tab="settings">术语设置</button></div>
+<div id="read"><section class="card"><input class="title" id="title" type="text" value="未命名文章"><textarea id="source" placeholder="粘贴英文，或导入 PDF、Word（.docx）、TXT。"></textarea><div class="flex"><button id="import">导入文件</button><input id="file" type="file" accept=".pdf,.docx,.txt"><label><input id="academic" type="checkbox" checked> 术语 / 数字保护</label><span class="grow"></span><button id="stop" disabled>停止</button><button id="translate" class="primary">开始翻译</button></div><div class="progress"><div id="bar"></div></div><div id="notice" class="msg">正在加载安装包内的模型，无需联网。</div></section>
+<section class="card" id="longTaskPanel">
+<div class="flex"><b>长文档翻译任务</b><span class="muted">支持全文翻译、PDF指定页码、自动保存与断点续译</span></div>
+<div class="flex" style="margin-top:10px">
+<label>起始页 <input id="pageStart" type="number" min="1" placeholder="全文" style="width:100px"></label>
+<label>结束页 <input id="pageEnd" type="number" min="1" placeholder="全文" style="width:100px"></label>
+<label><input id="taskAcademic" type="checkbox" checked> 术语 / 数字保护</label>
+<button id="createTask" class="primary">创建长文档翻译任务</button>
+<button id="refreshTasks">刷新任务</button>
+</div>
+<p class="muted" id="taskNotice">先点击“导入文件”选择 PDF、Word 或 TXT，再创建任务。留空页码表示全文翻译。</p>
+<div id="taskList"></div>
+</section>
+<section class="card reader"><div class="readerhead flex"><b>双语译文</b><span class="grow"></span><select id="mode"><option value="side">左右对照</option><option value="inline">上下逐段</option></select><button id="copy">复制中文</button><button id="save">保存记录</button><select id="exportMode"><option value="side">双栏 Word</option><option value="inline">逐段 Word</option><option value="chinese">纯中文 Word</option></select><button id="export">导出</button></div><div id="reader" class="muted" style="padding:30px;text-align:center">翻译完成后在此核对原文与译文。</div></section></div>
+<div id="history" class="hidden"><section class="card"><div class="flex"><input id="search" type="text" placeholder="搜索标题"><button id="refresh">刷新</button></div><div id="records"></div></section></div>
+<div id="settings" class="hidden"><section class="card"><h2>专业术语</h2><p class="muted">每行一个术语，格式：英文=中文。</p><textarea id="termsText"></textarea><button id="termsSave" class="primary">保存术语</button><p class="muted">浏览器扩展连接码仅供本机扩展使用，不要分享。</p><button id="copyToken">复制扩展连接码</button><div id="termsNotice" class="msg"></div></section></div>
+<script>
+const token="__FREEREAD_TOKEN__", $=id=>document.getElementById(id);let pairs=[],running=false,stopping=false,records=[],modelReady=false,lastModelMessage="",selectedFile=null,taskPoll=null;
+async function api(path,method="GET",body){let headers={"X-FreeRead-Token":token},o={method,headers};if(body instanceof FormData)o.body=body;else if(body!==undefined){headers["Content-Type"]="application/json";o.body=JSON.stringify(body)}let r=await fetch("/api/"+path,o);if(!r.ok){let e=await r.json().catch(()=>({}));throw Error(e.detail||"请求失败 "+r.status)}return r}
+$("quit").onclick=async()=>{if(running||!confirm("确定退出 FreeRead 本地服务？"))return;try{await api("quit","POST");info("FreeRead 已退出，可关闭此页面。")}catch(e){info(e.message)}};
+function info(t){$("notice").textContent=t}
+function tab(id){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));["read","history","settings"].forEach(x=>$(x).classList.toggle("hidden",x!==id));if(id==="history")loadHistory();if(id==="settings")loadTerms()}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+async function status(){try{let d=await(await api("engine")).json();modelReady=d.ready; $("engineState").textContent=d.installing?"加载本地模型…":d.ready?"本地模型已就绪":"本地模型未就绪";$("install").disabled=d.installing||d.ready;$("install").textContent=d.installing?"正在加载…":d.ready?"模型已就绪":"重试加载模型";$("translate").disabled=running||!modelReady;if(d.message&&d.message!==lastModelMessage&&!running){lastModelMessage=d.message;info(d.message)}}catch(e){modelReady=false;$("translate").disabled=true;$("engineState").textContent="本地服务连接失败"}}
+$("install").onclick=async()=>{try{await api("install","POST");status()}catch(e){info(e.message)}};
+$("translate").disabled=true;setInterval(status,2000);status();
+function render(){let r=$("reader");r.replaceChildren();r.className=$("mode").value==="inline"?"inline":"";pairs.forEach(p=>{let row=document.createElement("div");row.className="pair";let a=document.createElement("div");a.textContent=p.source;let cn=document.createElement("div");cn.className="cn";let ed=document.createElement("div");ed.contentEditable="true";ed.textContent=p.translation;ed.oninput=()=>p.translation=ed.textContent;cn.append(ed);if(p.warning){let w=document.createElement("small");w.textContent=p.warning;cn.append(w)}row.append(a,cn);r.append(row)})}
+function busy(v){running=v;["translate","import","source","title","save","export"].forEach(x=>$(x).disabled=v);$("stop").disabled=!v;$("translate").disabled=v||!modelReady}
+$("mode").onchange=render;$("import").onclick=()=>$("file").click();
+$("file").onchange=async e=>{let f=e.target.files[0];if(!f)return;selectedFile=f;$("title").value=f.name;
+ if(f.name.toLowerCase().endsWith(".pdf")){info("PDF 已选择。为避免一次性把整篇 PDF 装入文本框，请直接创建长文档任务。");$("taskNotice").textContent="已选择："+f.name+"。留空页码表示全文翻译；填写起止页码可只翻译指定范围。"}
+ else{let fd=new FormData();fd.append("file",f);try{let d=await(await api("extract","POST",fd)).json();$("title").value=d.filename;$("source").value=d.text;info("文件已读取。"+d.warning);$("taskNotice").textContent="已选择："+f.name+"。可创建长文档任务，或使用上方普通文本翻译。"}catch(x){info(x.message)}}
+ $("file").value=""};
+$("stop").onclick=()=>{stopping=true;info("当前段落完成后停止…")};
+$("translate").onclick=async()=>{let text=$("source").value.trim();if(!text)return info("请先输入英文");pairs=[];$("bar").style.width="0%";stopping=false;busy(true);render();let paras=text.split(/\n\s*\n|\n/).map(x=>x.trim()).filter(Boolean).flatMap(x=>x.match(/[\s\S]{1,12000}/gu)||[]);try{for(let i=0;i<paras.length;i++){if(stopping)break;info("正在翻译 "+(i+1)+" / "+paras.length);let p=await(await api("translate","POST",{text:paras[i],academic:$("academic").checked})).json();pairs.push(p);render();$("bar").style.width=(pairs.length/paras.length*100)+"%"}info("已完成 "+pairs.length+" 段。请核对专业术语。");if(pairs.length)await api("history","POST",{title:$("title").value,pairs})}catch(e){info("翻译中止："+e.message)}finally{busy(false)}};
+
+function taskMessage(t){$("taskNotice").textContent=t}
+function downloadBlob(blob,name){let u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+async function createTask(){
+ if(!selectedFile)return taskMessage("请先点击“导入文件”选择需要翻译的 PDF、Word 或 TXT。");
+ let start=$("pageStart").value.trim(),end=$("pageEnd").value.trim();
+ if((start&&!end)||(!start&&end))return taskMessage("指定页码时，请同时填写起始页和结束页；两项都留空表示全文。");
+ if(start&&(+start<1||+end<+start))return taskMessage("页码范围无效，请检查起止页码。");
+ let fd=new FormData();fd.append("file",selectedFile);fd.append("academic",$("taskAcademic").checked?"true":"false");
+ let url="tasks";if(start){url+="?page_start="+encodeURIComponent(start)+"&page_end="+encodeURIComponent(end)}
+ $("createTask").disabled=true;taskMessage("正在读取文件并创建任务…");
+ try{let d=await(await api(url,"POST",fd)).json();taskMessage("任务已创建："+d.total_chunks+" 个翻译单元。"+(d.warnings||[]).join("；"));await loadTasks()}
+ catch(e){taskMessage("创建任务失败："+e.message)}
+ finally{$("createTask").disabled=false}
+}
+$("createTask").onclick=createTask;
+$("refreshTasks").onclick=loadTasks;
+async function taskAction(id,action){
+ try{await api("tasks/"+id+"/"+action,"POST");await loadTasks()}
+ catch(e){taskMessage(e.message)}
+}
+async function exportTask(id){
+ try{let r=await api("tasks/"+id+"/export?layout=side","POST");downloadBlob(await r.blob(),"FreeRead_Task.docx")}
+ catch(e){taskMessage("导出失败："+e.message)}
+}
+async function deleteTask(id){
+ if(!confirm("确定删除此任务及其已保存译文？"))return;
+ try{await api("tasks/"+id,"DELETE");await loadTasks()}catch(e){taskMessage(e.message)}
+}
+async function loadTasks(){
+ try{
+  let tasks=await(await api("tasks")).json(),root=$("taskList");root.replaceChildren();
+  if(!tasks.length){root.textContent="暂无长文档任务。";return}
+  for(let t of tasks){
+   let card=document.createElement("div");card.className="card";card.style.margin="10px 0";card.style.padding="12px";
+   let top=document.createElement("div");top.className="flex";
+   let name=document.createElement("b");name.textContent=t.filename+" · "+t.status;
+   let pct=document.createElement("span");pct.textContent=t.completed_chunks+"/"+t.total_chunks+" 段 · "+t.progress+"%";
+   top.append(name,pct);card.append(top);
+   let bar=document.createElement("div");bar.className="progress";let fill=document.createElement("div");fill.style.width=t.progress+"%";bar.append(fill);card.append(bar);
+   let meta=document.createElement("div");meta.className="muted";meta.textContent=(t.page_start?"页码 "+t.page_start+"—"+t.page_end:"全文/文档")+" · 失败 "+t.failed_chunks+" 段"+(t.error?" · "+t.error:"");card.append(meta);
+   let actions=document.createElement("div");actions.className="flex";actions.style.marginTop="8px";
+   if(["queued","running","pause_requested"].includes(t.status)){let b=document.createElement("button");b.textContent="暂停";b.onclick=()=>taskAction(t.id,"pause");actions.append(b)}
+   if(["paused","failed"].includes(t.status)){let b=document.createElement("button");b.textContent=t.failed_chunks?"继续 / 重试失败段":"继续翻译";b.onclick=()=>taskAction(t.id,t.failed_chunks?"retry":"resume");actions.append(b)}
+   if(t.completed_chunks>0){let b=document.createElement("button");b.textContent="导出已完成译文";b.onclick=()=>exportTask(t.id);actions.append(b)}
+   let del=document.createElement("button");del.textContent="删除";del.onclick=()=>deleteTask(t.id);actions.append(del);
+   card.append(actions);root.append(card)
+  }
+ }catch(e){taskMessage("读取任务失败："+e.message)}
+}
+loadTasks();setInterval(loadTasks,3000);
+$("save").onclick=async()=>{if(!pairs.length)return info("暂无译文");try{await api("history","POST",{title:$("title").value,pairs});info("已保存")}catch(e){info(e.message)}};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(pairs.map(x=>x.translation).join("\n\n"));info("中文已复制")}catch(e){info(e.message)}};
+$("export").onclick=async()=>{if(!pairs.length)return info("暂无译文");try{let r=await api("export","POST",{title:$("title").value,pairs,layout:$("exportMode").value}),u=URL.createObjectURL(await r.blob()),a=document.createElement("a");a.href=u;a.download="FreeRead.docx";a.click();URL.revokeObjectURL(u)}catch(e){info(e.message)}};
+async function loadHistory(){try{records=await(await api("history")).json();showHistory()}catch(e){$("records").textContent=e.message}}
+function showHistory(){$("records").replaceChildren();for(let r of records.filter(x=>x.title.toLowerCase().includes($("search").value.toLowerCase()))){let row=document.createElement("div");row.className="record";let b=document.createElement("button");b.textContent=r.title+" · "+r.created;b.onclick=async()=>{let d=await(await api("history/"+r.id)).json();pairs=d.pairs;$("title").value=d.title;render();tab("read")};row.append(b);$("records").append(row)}}
+$("search").oninput=showHistory;$("refresh").onclick=loadHistory;
+$("copyToken").onclick=async()=>{try{await navigator.clipboard.writeText(token);$("termsNotice").textContent="已复制连接码"}catch(e){$("termsNotice").textContent="无法复制，请使用本机浏览器。"}};
+async function loadTerms(){let d=await(await api("terms")).json();$("termsText").value=Object.entries(d).map(([k,v])=>k+"="+v).join("\n")}
+$("termsSave").onclick=async()=>{try{let d={};for(let l of $("termsText").value.split("\n")){if(!l.trim())continue;let i=l.indexOf("=");if(i<1)throw Error("格式应为英文=中文");d[l.slice(0,i).trim()]=l.slice(i+1).trim()}await api("terms","PUT",d);$("termsNotice").textContent="已保存"}catch(e){$("termsNotice").textContent=e.message}};
+</script></main></body></html>
