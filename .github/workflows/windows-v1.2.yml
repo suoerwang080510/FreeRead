@@ -1,0 +1,44 @@
+name: FreeRead V1.2 Windows offline candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: FreeRead_V1.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Prepare bundled offline model
+        run: python scripts/prepare_offline_model.py
+      - name: Build application
+        shell: cmd
+        run: scripts\build_windows.bat
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+        working-directory: .
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc "packaging\FreeRead_V1.2.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed" }
+      - name: Upload installer candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreeRead-V1.2-Installer-Candidate
+          path: FreeRead_V1.2/release/FreeRead_Setup_V1.2.exe
+          if-no-files-found: error
+          retention-days: 30
