@@ -24,6 +24,8 @@ HOST = "127.0.0.1:8765"
 app = FastAPI(title="FreeRead V1.2", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"^(chrome-extension|moz-extension)://[a-zA-Z0-9-]+$", allow_methods=["GET","POST","PUT","DELETE","OPTIONS"], allow_headers=["Content-Type","X-FreeRead-Token"], max_age=600)
 state = {"installing":False, "message":""}
+STATE_LOCK = threading.Lock()
+shutdown_callback = None
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
@@ -35,6 +37,7 @@ async def guard(request: Request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
     return response
 
 def db():
@@ -60,6 +63,9 @@ class Record(BaseModel):
 class Export(Record):
     layout:str="inline"
 
+@app.get("/health")
+def health(): return {"app":"FreeRead","version":"1.2.1"}
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     return (ROOT/"frontend/index.html").read_text(encoding="utf-8").replace("__FREEREAD_TOKEN__",TOKEN)
@@ -68,20 +74,23 @@ def home():
 def status():
     ok=engine.ready()
     return {"ready":ok and not state["installing"], **state,
-            "message":state["message"] or ("本地模型已就绪" if ok else "尚未初始化安装包内的模型")}
+            "message":state["message"] or ("本地模型已就绪" if ok else "尚未加载安装包内的模型")}
 
 @app.post("/api/install")
 def install():
-    if state["installing"]: return state
-    state.update(installing=True,message="正在从安装包导入本地模型，不会联网下载。")
+    with STATE_LOCK:
+        if state["installing"]: return state
+        if engine.ready(): return state
+        state.update(installing=True,message="正在加载安装包内模型，不会联网下载。")
     def work():
         try:
             engine.install_local_model()
-            state["message"]="本地模型初始化完成，可以断网翻译。"
+            state["message"]="本地模型已就绪，可以断网翻译。"
         except Exception as e:
-            state["message"]="本地模型初始化失败："+str(e)
+            state["message"]="本地模型加载失败："+str(e)
         finally:
-            state["installing"]=False
+            with STATE_LOCK:
+                state["installing"]=False
     threading.Thread(target=work,daemon=True).start()
     return state
 
@@ -163,3 +172,13 @@ def export(r:Export):
             doc.add_paragraph(p.translation)
     buf=io.BytesIO(); doc.save(buf); buf.seek(0)
     return StreamingResponse(buf,media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",headers={"Content-Disposition":'attachment; filename="FreeRead.docx"'})
+
+@app.post("/api/quit")
+def quit_app():
+    # Only authenticated local user requests can stop this process.
+    if state["installing"]:
+        raise HTTPException(409, "模型加载中，请稍后退出")
+    if shutdown_callback is None:
+        raise HTTPException(503, "当前启动方式不支持退出按钮")
+    threading.Timer(0.6, shutdown_callback).start()
+    return {"ok":True}

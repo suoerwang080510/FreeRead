@@ -1,15 +1,23 @@
-# FreeRead V1.2
+# FreeRead V1.2.1 — 离线修复候选版
 
-Windows desktop package for offline English-to-Chinese document translation.
+适用于 Windows 10/11 x64，安装后打开 FreeRead 即自动加载内置英译中模型，使用默认浏览器访问本机工作台。不要求使用者安装 Python、GitHub Desktop 或手动下载模型；不调用付费 API。
 
-## Build
-On the Windows GitHub Actions runner, the workflow downloads the official Argos en->zh model, checks its SHA-256 and performs a build-time translation smoke test. The resulting `.argosmodel` archive is bundled into the installer.
+## 功能
+- 粘贴英文，导入 DOCX、文字型 PDF、UTF-8 TXT。
+- 左右/上下中英对照、中文译文编辑、术语设置、历史记录、Word 导出。
+- 可选 Chrome/Edge 浏览器扩展（见下）；浏览网页本身需要网络，本地翻译不需要。
+- 扫描 PDF 不支持 OCR；旧 .doc 请另存为 .docx；双栏 PDF / 公式 / 表格排版需人工核对。
+- 术语、数字保护是尽力而为；如模型破坏占位符将回退翻译并提醒核对。不是保证术语一致的学术翻译。
 
-## First run
-The app imports the bundled model locally. It does not update the Argos index or download model files on the end-user machine.
+## 安装、使用和退出
+1. 下载 GitHub Actions 的 Installer Candidate ZIP，解压后执行 FreeRead_Setup_V1.2.exe。
+2. 安装界面显示 V1.2.1。启动时自动加载模型，只需等待“本地模型已就绪”。
+3. 导入文档或粘贴英文，即可翻译。断开网络依然可处理本地文档。
+4. 点击网页右上“退出软件”退出本地服务。若旧版仍占用 8765 端口，先退出旧版（必要时在任务管理器结束旧 FreeRead.exe）。
+5. 历史记录位于用户本机数据目录（通常 %LOCALAPPDATA%\FreeRead），升级保留数据。
 
-## Supported input
-Text, DOCX, text-based PDF. Scanned PDFs require OCR, which is not included in this build.
+## 可选网页扩展
+打开 Chrome/Edge 的扩展管理，启用开发者模式，选择“加载已解压的扩展程序”，选安装目录中的 extension 文件夹。在工作台“术语设置”复制连接码，并在扩展弹窗保存。先启动桌面软件，再主动翻译当前网页或选中文字；此扩展未提交浏览器商店，也未实测浏览器 GUI。
 
-## Important release gate
-This is a V1.2 development candidate. Before public distribution, validate model and dependency redistribution licenses, perform a clean Windows installation, disconnect the network, initialize the model and translate a sample document.
+## 开发构建
+请见 INSTALL_AND_BUILD.md。模型素材和本地构建产物不提交 GitHub。V1.1 不需要改动。

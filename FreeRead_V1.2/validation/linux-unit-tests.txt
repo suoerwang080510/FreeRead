@@ -1,0 +1,12 @@
+test_api_and_documents (test_engine_helpers.HelpersTest.test_api_and_documents) ... ok
+test_chunks (test_engine_helpers.HelpersTest.test_chunks) ... ok
+test_missing_model_not_ready (test_engine_helpers.HelpersTest.test_missing_model_not_ready) ... ok
+test_paragraphs (test_engine_helpers.HelpersTest.test_paragraphs) ... ok
+ok
+test_terminology_exact_placeholder (test_engine_helpers.HelpersTest.test_terminology_exact_placeholder) ... ok
+test_terminology_fallback (test_engine_helpers.HelpersTest.test_terminology_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.399s
+
+OK

@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "engine": "CTranslate2",
+  "ctranslate2": "4.6.0",
+  "sentencepiece": "0.2.0",
+  "network_guard": "Python socket/DNS blocked",
+  "samples": [
+    {
+      "source": "This is an offline translation test.",
+      "translation": "这是离线翻译测试",
+      "warnings": []
+    },
+    {
+      "source": "Urban flooding threatens public safety.",
+      "translation": "城市洪水威胁到公共安全。",
+      "warnings": []
+    },
+    {
+      "source": "The study evaluates flood risk and urban resilience in Beijing.",
+      "translation": "该研究评价了北京的洪水风险和城市抗洪能力.",
+      "warnings": [
+        "部分术语、数字或引文标记未能自动保留，请核对"
+      ]
+    }
+  ],
+  "api_sample": {
+    "source": "The city is preparing for extreme rainfall.",
+    "translation": "该市正在准备极端降雨.",
+    "warning": ""
+  }
+}

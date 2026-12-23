@@ -1,7 +1,7 @@
 [Setup]
 AppId=FreeRead.LocalTranslator
 AppName=FreeRead
-AppVersion=1.2.0
+AppVersion=1.2.1
 AppPublisher=FreeRead
 DefaultDirName={localappdata}\Programs\FreeRead
 DefaultGroupName=FreeRead
