@@ -1,0 +1,93 @@
+name: FreeRead V1.2.3 Windows offline installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: FreeRead_V1.2.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python (build runner only)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Install dependencies
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+          python -c "import importlib.util; assert all(importlib.util.find_spec(x) is None for x in ('torch','stanza','argostranslate'))"
+          if ($LASTEXITCODE -ne 0) { throw 'Legacy dependencies present' }
+      - name: Prepare verified offline model
+        run: python scripts/prepare_offline_model.py
+      - name: Run unit and API tests
+        run: python -m unittest discover -s tests -v
+      - name: Test source translation
+        run: python launch.py --self-test source-test.json
+      - name: Build application
+        shell: cmd
+        run: scripts\build_windows.bat
+      - name: Stage app-local VC runtime and attribution
+        shell: pwsh
+        run: |
+          ./scripts/stage_windows_runtime.ps1
+          python scripts/license_inventory.py
+          if ($LASTEXITCODE -ne 0) { throw 'License inventory failed' }
+      - name: Test frozen executable
+        shell: pwsh
+        run: ./scripts/verify_exe.ps1 -Exe dist/FreeRead/FreeRead.exe -Report frozen-test.json
+      - name: Locate or install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' } }
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup compiler missing' }
+          & $iscc packaging\FreeRead_V1.2.3.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+      - name: Install and test installed EXE
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'FreeRead-installed'
+          $setup = (Resolve-Path release/FreeRead_Setup_V1.2.3.exe).Path
+          $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-', ('/DIR="' + $target + '"')) -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installation failed: $($p.ExitCode)" }
+          ./scripts/verify_exe.ps1 -Exe "$target\FreeRead.exe" -Report installed-test.json
+          ./scripts/verify_service.ps1 -Exe "$target\FreeRead.exe"
+          Get-FileHash -Algorithm SHA256 $setup | Format-List | Out-File release/installer-sha256.txt
+      - name: Upload verified installer candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreeRead-V1.2.3-Installer
+          path: |
+            FreeRead_V1.2.3/release/FreeRead_Setup_V1.2.3.exe
+            FreeRead_V1.2.3/release/installer-sha256.txt
+            FreeRead_V1.2.3/source-test.json
+            FreeRead_V1.2.3/frozen-test.json
+            FreeRead_V1.2.3/installed-test.json
+            FreeRead_V1.2.3/service-test.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreeRead-V1.2.3-Build-Diagnostics
+          path: |
+            FreeRead_V1.2.3/*-test.json
+            FreeRead_V1.2.3/build/FreeRead/warn-FreeRead.txt
+          if-no-files-found: ignore
+          retention-days: 7
