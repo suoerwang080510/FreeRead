@@ -16,41 +16,78 @@ jobs:
         working-directory: FreeRead_V1.2
 
     steps:
-      # 1. 获取 GitHub 项目源码
+      # 1. Checkout source code
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. 配置 Python 环境
+      # 2. Setup Python
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           architecture: x64
 
-      # 3. 安装项目依赖
+      # 3. Install dependencies
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m pip install pyinstaller
 
-      # 4. 准备并验证离线翻译模型
+      # 4. Patch Stanza checkpoint compatibility
+      # Only use with verified, trusted model files.
+      - name: Patch Stanza checkpoint loading
+        shell: pwsh
+        run: |
+          @'
+          import importlib
+          from pathlib import Path
+
+          module = importlib.import_module(
+              "stanza.models.tokenization.trainer"
+          )
+
+          target = Path(module.__file__)
+          source = target.read_text(encoding="utf-8")
+
+          old = "weights_only=True"
+          new = "weights_only=False"
+
+          if old not in source:
+              raise RuntimeError(
+                  f"Expected checkpoint argument not found: {target}"
+              )
+
+          source = source.replace(old, new)
+          target.write_text(source, encoding="utf-8")
+
+          check = target.read_text(encoding="utf-8")
+
+          if old in check:
+              raise RuntimeError("Stanza patch verification failed")
+
+          print(f"Stanza checkpoint loading patched: {target}")
+          '@ | python -
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Stanza compatibility patch failed"
+          }
+
+      # 5. Prepare and verify offline translation model
       - name: Prepare bundled offline model
-        env:
-          TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1"
         run: python scripts/prepare_offline_model.py
 
-      # 5. 构建 Windows 应用程序
+      # 6. Build Windows application
       - name: Build application
         shell: cmd
         run: scripts\build_windows.bat
 
-      # 6. 安装 Inno Setup
+      # 7. Install Inno Setup
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
         working-directory: .
 
-      # 7. 编译 EXE 安装程序
+      # 8. Compile Windows installer
       - name: Build installer
         shell: pwsh
         run: |
@@ -70,7 +107,7 @@ jobs:
             throw "Installer build failed"
           }
 
-      # 8. 上传安装程序
+      # 9. Upload Windows installer
       - name: Upload installer candidate
         uses: actions/upload-artifact@v4
         with:
